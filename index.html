@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Socrates Jr. - Think & Discover!</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      margin: 0; background: #f4efe6; display: flex; justify-content: center; align-items: center; height: 100vh;
+    }
+    .app-container {
+      width: 100%; max-width: 520px; height: 92vh; background: #fff; border-radius: 24px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.12); display: flex; flex-direction: column; overflow: hidden;
+      border: 3px solid #d4a373;
+    }
+    .header {
+      background: #faedcd; padding: 15px 20px; display: flex; align-items: center; gap: 15px;
+      border-bottom: 2px solid #d4a373;
+    }
+    .avatar {
+      width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #bc6c25; background: #e9edc9;
+    }
+    .header-text h1 { margin: 0; font-size: 1.25rem; color: #5c4033; }
+    .header-text p { margin: 3px 0 0; font-size: 0.85rem; color: #7f5539; }
+    .chat-box {
+      flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg {
+      max-width: 82%; padding: 12px 16px; border-radius: 18px; line-height: 1.5; font-size: 1rem;
+    }
+    .socrates {
+      background: #faedcd; color: #432818; align-self: flex-start; border-bottom-left-radius: 4px;
+    }
+    .child {
+      background: #ccd5ae; color: #283618; align-self: flex-end; border-bottom-right-radius: 4px;
+    }
+    .input-area {
+      padding: 12px 15px; background: #fefae0; display: flex; gap: 8px; border-top: 2px solid #e9edc9;
+    }
+    .input-area input {
+      flex: 1; padding: 12px; border: 2px solid #d4a373; border-radius: 14px; font-size: 1rem; outline: none;
+    }
+    .btn {
+      background: #bc6c25; color: white; border: none; padding: 0 16px; border-radius: 14px;
+      font-weight: bold; font-size: 1rem; cursor: pointer; transition: 0.2s;
+    }
+    .btn:hover { background: #9c561b; }
+    .mic-btn { background: #606c38; font-size: 1.2rem; padding: 0 14px; }
+    .mic-btn.recording { background: #d62828; animation: pulse 1s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="header">
+    <img class="avatar" src="https://wikimedia.org" alt="Socrates">
+    <div class="header-text">
+      <h1>Socrates Jr. 🏛️</h1>
+      <p>I won't tell you the answer—I'll help YOU discover it!</p>
+    </div>
+  </div>
+
+  <div class="chat-box" id="chatBox">
+    <div class="msg socrates">
+      Greetings, young thinker! 👋 Ask me any question or share a homework puzzle—in English or Thai—and we will solve it together!
+    </div>
+  </div>
+
+  <div class="input-area">
+    <button class="btn mic-btn" id="micBtn" onclick="startVoice()" title="Speak to Socrates">🎤</button>
+    <input type="text" id="userInput" placeholder="Type or speak your question..." onkeypress="if(event.key==='Enter') sendMessage()" />
+    <button class="btn" onclick="sendMessage()">Ask</button>
+  </div>
+</div>
+
+<script>
+  let chatHistory = [];
+
+  async function sendMessage() {
+    const inputField = document.getElementById("userInput");
+    const text = inputField.value.trim();
+    if (!text) return;
+
+    appendMessage(text, "child");
+    inputField.value = "";
+    chatHistory.push({ role: "user", parts: [{ text }] });
+
+    const loadingDiv = appendMessage("Thinking of a clue... 🤔", "socrates");
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ history: chatHistory })
+      });
+
+      const data = await response.json();
+      const reply = data.reply || "Hmm, let's try thinking about that another way! Can you ask again?";
+      
+      loadingDiv.textContent = reply;
+      chatHistory.push({ role: "model", parts: [{ text: reply }] });
+    } catch (error) {
+      loadingDiv.textContent = "Oops! I couldn't connect right now. Try again in a second.";
+    }
+  }
+
+  function appendMessage(text, sender) {
+    const chatBox = document.getElementById("chatBox");
+    const div = document.createElement("div");
+    div.className = `msg ${sender}`;
+    div.textContent = text;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return div;
+  }
+
+  function startVoice() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Voice input is supported in Chrome, Edge, and Safari!");
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    const micBtn = document.getElementById("micBtn");
+    micBtn.classList.add("recording");
+
+    recognition.onresult = (event) => {
+      document.getElementById("userInput").value = event.results[0][0].transcript;
+      micBtn.classList.remove("recording");
+      sendMessage();
+    };
+    recognition.onerror = () => micBtn.classList.remove("recording");
+    recognition.onend = () => micBtn.classList.remove("recording");
+    recognition.start();
+  }
+</script>
+
+</body>
+</html>
